@@ -1,116 +1,107 @@
-# ✨📊 NewMind - Sosyal Medya Görüş Analizi
+# Argument Mining Pipeline
 
-Bu uygulama sosyal medya platformlarında yapılan yorumları analiz eden, sınıflandıran ve konu bazlı çıkarımlar yapan bir yapay zekâ destekli analiz sistemidir. Bu proje; argüman madenciliği, konu eşleştirmesi, özetleme ve görselleştirme süreçlerini entegre ederek güçlü bir analiz deneyimi sunmayı hedefler.
+**Matches opinions to topics, labels each one as Claim, Evidence, Counterclaim or Rebuttal, and summarises what was said about a topic. Built with pretrained NLP models, no labelled training required.**
 
-## 🎯 Projenin Amacı
+Built during my internship on the LLM team at NewMind AI (2025).
 
-1. **Konu Eşleştirmesi:** Yorumları önceden tanımlanmış konularla eşleştirmek.
-2. **Yorum Sınıflandırması:** Yapay zekâ ile her yorumu Claim, Evidence, Counterclaim veya Rebuttal olarak etiketlemek.
-3. **Konu Özeti Üretimi:** Girilen konuya dair tüm yorumlardan akıllı bir özet çıkarmak.
-4. **Görsel Analiz:** Yorum türlerinin dağılımını grafikle sunmak.
-5. **Gerçek Zamanlı Veri Güncelleme:** Yeni yorumları anında CSV dosyasına kaydetmek.
+*[Türkçe açıklama aşağıda](#türkçe)*
 
+![Topic analysis panel](assets/konu-analizi.png)
 
+## How it works
 
-## 🗂️ Proje Yapısı
-
-```bash
-NewMind/
-├── app.py                      # Ana uygulama dosyası (Gradio arayüzü)
-├── notebook.ipynb              # Kodların olduğu dosya
-├── requirements.txt            # Gerekli Python kütüphaneleri
-├── README.md                   # Proje tanıtımı ve kullanım rehberi
-├── data/
-│   ├── opinions.csv            # Kullanıcı yorumlarının bulunduğu veri dosyası
-│   ├── topics.csv              # Tanımlı konular
-│   ├── conclusions.csv         # Oluşturulan özetler
-│   └── classified_opinions.csv# Sınıflandırılmış yorumlar
-├── assets/
-│   ├── konu analizi.png        # Arayüz görseli
-│   └── yorum ekle.png          # Arayüz görseli
+```
+opinion text
+     │
+     ▼
+1. Topic matching ─── Sentence-Transformers (paraphrase-MiniLM-L6-v2)
+     │                embed opinions and topic statements, pick the
+     │                topic with the highest cosine similarity
+     ▼
+2. Argument type ──── zero-shot classification (facebook/bart-large-mnli)
+     │                Claim · Evidence · Counterclaim · Rebuttal
+     ▼
+3. Topic summary ──── Flan-T5 Large
+                      prompt = topic + labelled opinions → short conclusion
 ```
 
----
+The pipeline was run end to end on **27,099 opinion segments** and **4,024 topic statements** from an English argumentative-text dataset (GPU on Colab). The results are saved in [`data/`](data):
 
-## 🚀 Özellikler
+| File | Contents |
+| --- | --- |
+| `opinions.csv` | Opinion segments with their topic id |
+| `topics.csv` | Topic (position) statements |
+| `classified_opinions.csv` | Predicted argument type and confidence for every opinion |
+| `conclusions.csv` | Concluding statements |
 
+The full process, step by step, is in [`NewMind_Sosyal_Medya_Analizi.ipynb`](NewMind_Sosyal_Medya_Analizi.ipynb).
 
-### 🧠 Konu Eşleştirmesi (Semantic Matching)
+## Demo app
 
-* **SentenceTransformer** kullanılarak her yorum, en uygun konuyla eşleştirilir.
-* Sıradan embedding’ler yerine yüksek doğruluk sağlayan cümle benzerliği yaklaşımı.
+[`app.py`](app.py) is a two-tab Gradio app:
 
-  
-### 🔍 Yorum Sınıflandırması
+- **Add Comment:** type an opinion; it is matched to the closest topic and given an argument type.
+- **Analyze Topic:** enter part of a topic; the app lists the matching comments and writes a summary with Flan-T5.
 
-* Gelişmiş **BART-MNLI modeli** ile kullanıcı yorumları otomatik olarak **Claim, Evidence, Counterclaim veya Rebuttal** olarak etiketlenir.
-* Akademik düzeyde argüman madenciliği, tek bir tıkla kullanımda!
+![Add comment panel](assets/yorum-ekle.png)
 
+## Tech
 
-### ✨ Otomatik Özetleme
+Python · pandas · Hugging Face Transformers · Sentence-Transformers · PyTorch · Gradio · Matplotlib
 
-* **Flan-T5** modeli ile analiz edilen konu hakkında otomatik bir özet oluşturulur.
-* Konu başlıklarına göre anlamlı, bağlamlı ve özlü metinler üretir.
-
-### 📊 Grafik Gösterimi
-
-* Matplotlib ile oluşturulan interaktif grafikler, yorum türlerinin dağılımını anında gösterir.
-* Görsellik + içgörü bir arada!
-
-### 💾 Gerçek Zamanlı CSV Güncelleme
-
-* Kullanıcı tarafından girilen her yorum, otomatik olarak `user_comments.csv` dosyasına yazılır.
-* Hem analiz yapılır hem de veri kalıcılığı sağlanır.
-
-
-
-## 🌟 Kullanım Rehberi
-
-### 1. Depoyu Klonla
-
-```bash
-git clone https://github.com/aysecetin/Social-Media-Analysis-App.git
-cd Social-Media-Analysis-App
-```
-
-### 2. Gerekli Paketleri Yükle
+## Run it
 
 ```bash
 pip install -r requirements.txt
-```
-
-### 3. Uygulamayı Başlat
-
-```bash
 python app.py
 ```
 
+The models (about 5 GB in total) are downloaded on first run. A GPU is recommended for the notebook.
 
+## Next steps
 
-## 🖼️ Arayüz Görselleri
+- Fine-tune a classifier on the labelled segments and compare it with the zero-shot baseline.
+- Batch the zero-shot pipeline (the notebook classifies one text at a time).
 
-### 1. Yorum Ekleme Paneli
+---
 
-![Yorum Ekle](assets/yorum-ekle.png)
+## Türkçe
 
-### 2. Konu Analizi Paneli
+# Argüman Madenciliği Hattı
 
-![Konu Analizi](assets/konu-analizi.png)
+**Görüşleri konularla eşleştirir, her birini İddia (Claim), Kanıt (Evidence), Karşı İddia (Counterclaim) veya Çürütme (Rebuttal) olarak etiketler ve bir konu hakkında söylenenleri özetler. Etiketli eğitim verisi gerektirmeyen, önceden eğitilmiş NLP modelleriyle kuruldu.**
 
+NewMind AI'da LLM ekibindeki stajım sırasında geliştirdim (2025).
 
+### Nasıl çalışıyor
 
-## 📄 Lisans
+1. **Konu eşleştirme:** Sentence-Transformers (`paraphrase-MiniLM-L6-v2`) ile görüşler ve konu cümleleri vektöre çevrilir, kosinüs benzerliği en yüksek konu seçilir.
+2. **Argüman türü:** `facebook/bart-large-mnli` ile sıfır atış (zero-shot) sınıflandırma yapılır: Claim, Evidence, Counterclaim veya Rebuttal.
+3. **Konu özeti:** Flan-T5 Large, konu ve etiketli görüşlerden kısa bir sonuç metni üretir.
 
-Bu proje MIT Lisansı altında sunulmaktadır.
+Hat, İngilizce bir argümantatif metin veri setindeki **27.099 görüş parçası** ve **4.024 konu cümlesi** üzerinde baştan sona çalıştırıldı (Colab GPU). Sonuçlar [`data/`](data) klasöründe, adım adım süreç [`NewMind_Sosyal_Medya_Analizi.ipynb`](NewMind_Sosyal_Medya_Analizi.ipynb) not defterinde.
 
-## 🤝 Katkı Sağlama
+### Demo uygulama
 
-Projeye katkıda bulunmak için:
+[`app.py`](app.py) iki sekmeli bir Gradio uygulaması:
 
-1. Fork'la.
-2. Yeni bir branch oluştur: `git checkout -b feature/HarikaOzellik`
-3. Commit yap: `git commit -m "Harika bir özellik eklendi"`
-4. Pushla: `git push origin feature/HarikaOzellik`
-5. Pull request gönder.
+- **Yorum Ekle:** Yazılan görüş en yakın konuyla eşleştirilir ve argüman türü tahmin edilir.
+- **Konu Analizi:** Konu başlığından bir parça girilir; ilgili yorumlar listelenir ve Flan-T5 ile özet çıkarılır.
 
+### Teknolojiler
 
+Python · pandas · Hugging Face Transformers · Sentence-Transformers · PyTorch · Gradio · Matplotlib
+
+### Çalıştırma
+
+```bash
+pip install -r requirements.txt
+python app.py
+```
+
+Modeller (toplam yaklaşık 5 GB) ilk çalıştırmada indirilir. Not defteri için GPU önerilir.
+
+### Sonraki adımlar
+
+- Etiketli parçalar üzerinde bir sınıflandırıcıyı ince ayarlayıp (fine-tune) sıfır atış sonucuyla karşılaştırmak.
+- Sıfır atış hattını toplu (batch) çalışacak hale getirmek (not defteri metinleri tek tek sınıflandırıyor).
